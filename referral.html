@@ -22,9 +22,17 @@
     .coupon-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; background: #fff; }
     .coupon-code { font-weight: bold; letter-spacing: 1px; }
     .coupon-amount { color: var(--accent); font-weight: bold; }
-    table.amount-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-    table.amount-table th, table.amount-table td { border: 1px solid var(--border); padding: 8px; text-align: center; }
-    table.amount-table th { background: #F8F9FA; }
+    .stamp-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .stamp-next { color: var(--accent); font-weight: bold; font-size: 0.95rem; margin: 4px 0 16px; }
+    .stamp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px 8px; }
+    .stamp-cell { text-align: center; }
+    .stamp { position: relative; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; border: 2px dashed var(--border); color: #95A5A6; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }
+    .stamp .stamp-n { font-size: 0.62rem; line-height: 1; }
+    .stamp .stamp-amt { font-size: 0.82rem; font-weight: bold; line-height: 1.25; }
+    .stamp.done { border: 2px solid var(--accent); background: var(--accent); color: #fff; }
+    .stamp.mile { border-color: #E8A33D; }
+    .stamp.mile.done { background: #E8A33D; }
+    .stamp .stamp-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: #E8A33D; color: #fff; font-size: 0.58rem; font-weight: bold; line-height: 1; padding: 3px 6px; border-radius: 8px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -72,16 +80,17 @@
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">紹介者クーポンの金額</h3>
-      <table class="amount-table">
-        <tr><th>紹介数</th><th>クーポン金額</th></tr>
-        <tr><td>1〜2人目</td><td>300円引き</td></tr>
-        <tr><td>3人目</td><td>500円引き</td></tr>
-        <tr><td>4人目</td><td>300円引き</td></tr>
-        <tr><td>5人目</td><td>1,000円引き</td></tr>
-        <tr><td>6人目以降</td><td>500円引き</td></tr>
-        <tr><td>10人目・15人目・20人目…<br>（5人ごと）</td><td>1,500円引き</td></tr>
-      </table>
+      <div class="stamp-head">
+        <h3 style="margin:0;">紹介スタンプカード</h3>
+        <span style="font-size:0.85rem; color:#666;">紹介数 <strong id="stampCount">0</strong>人</span>
+      </div>
+      <div class="stamp-next" id="stampNext"></div>
+      <div class="stamp-grid" id="stampGrid"></div>
+      <p style="font-size:0.85rem; color:#666; line-height:1.6; margin-bottom:0;">
+        スタンプ1つ＝ご紹介1人分のクーポン（撮影料の割引・無期限）<br>
+        11人目以降は500円引き、15人目・20人目…と5人ごとに1,500円引きクーポン<br>
+        ※割引は撮影料のみに適用されます（出張費・施設利用料は対象外です）。
+      </p>
     </div>
   </div>
 
@@ -125,6 +134,7 @@
     }
 
     function render(info) {
+      renderStampCard(info.referral_count || 0);
       document.getElementById('sectionNotEligible').style.display = 'none';
       document.getElementById('sectionIssue').style.display = 'none';
       document.getElementById('sectionCode').style.display = 'none';
@@ -151,6 +161,32 @@
       } else {
         document.getElementById('sectionCoupons').style.display = 'none';
       }
+    }
+
+    var STAMP_AMOUNTS = [300, 300, 500, 300, 1000, 500, 500, 500, 500, 1500];
+
+    function couponAmountFor(n) {
+      if (n <= 10) return STAMP_AMOUNTS[n - 1];
+      return (n % 5 === 0) ? 1500 : 500;
+    }
+
+    function renderStampCard(count) {
+      document.getElementById('stampCount').innerText = count;
+      var next = count + 1;
+      document.getElementById('stampNext').innerText =
+        '次は' + next + '人目で ' + couponAmountFor(next).toLocaleString() + '円引きクーポン';
+      var html = '';
+      for (var i = 1; i <= 10; i++) {
+        var done = i <= count;
+        var mile = (i === 3 || i === 5 || i === 10);
+        var cls = 'stamp' + (done ? ' done' : '') + (mile ? ' mile' : '');
+        html += '<div class="stamp-cell"><div class="' + cls + '">' +
+          (mile ? '<span class="stamp-badge">特典アップ</span>' : '') +
+          '<span class="stamp-n">' + i + '人目</span>' +
+          '<span class="stamp-amt">' + STAMP_AMOUNTS[i - 1].toLocaleString() + '円</span>' +
+          '</div></div>';
+      }
+      document.getElementById('stampGrid').innerHTML = html;
     }
 
     async function issueCode() {
