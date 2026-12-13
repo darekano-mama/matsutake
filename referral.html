@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>紹介特典</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+  <style>
+    :root { --primary: #2C3E50; --accent: #3498DB; --bg: #F5F7FA; --text: #333; --border: #BDC3C7; --danger: #E74C3C; --disabled: #95A5A6; }
+    body { font-family: sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin:0;}
+
+    .material-symbols-outlined { font-size: 1.2rem; vertical-align: middle; }
+    .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; box-sizing: border-box; }
+
+    .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    .btn { width: 100%; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+    .btn:disabled { background: var(--disabled); cursor: not-allowed; }
+
+    .code-box { background: #F8F9FA; border: 2px dashed var(--accent); border-radius: 8px; padding: 16px; text-align: center; margin-bottom: 12px; }
+    .code-text { font-size: 1.6rem; font-weight: bold; letter-spacing: 2px; color: var(--primary); }
+    .coupon-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; background: #fff; }
+    .coupon-code { font-weight: bold; letter-spacing: 1px; }
+    .coupon-amount { color: var(--accent); font-weight: bold; }
+    table.amount-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    table.amount-table th, table.amount-table td { border: 1px solid var(--border); padding: 8px; text-align: center; }
+    table.amount-table th { background: #F8F9FA; }
+  </style>
+</head>
+<body>
+
+  <div id="loading" style="text-align:center; padding:30px;">情報を読み込んでいます...</div>
+
+  <div id="viewMain" style="display:none;">
+    <div class="card">
+      <h2 style="margin-top:0; border-bottom:2px solid var(--border); padding-bottom:10px;">紹介特典</h2>
+      <p style="line-height:1.7;">
+        お友達に撮影をご紹介いただくと、<strong>お友達は撮影料が500円引き</strong>になります。<br>
+        お友達のご利用が完了すると、<strong>ご紹介いただいた方にも撮影料が割引になるクーポン</strong>をお送りします。
+      </p>
+
+      <div id="sectionNotEligible" style="display:none;">
+        <p style="line-height:1.7; background:#F8F9FA; padding:12px; border-radius:6px;">
+          紹介コードは、撮影をご利用いただいた方のみ発行できます。<br>
+          ご利用後にこのページを開くと、紹介コードを発行できるようになります。
+        </p>
+      </div>
+
+      <div id="sectionIssue" style="display:none;">
+        <button class="btn icon-btn" id="btnIssue" onclick="issueCode()"><span class="material-symbols-outlined">redeem</span>紹介コードを発行する</button>
+        <div id="issueError" style="color:red; margin-top:10px;"></div>
+      </div>
+
+      <div id="sectionCode" style="display:none;">
+        <p style="margin-bottom:8px;">あなたの紹介コード</p>
+        <div class="code-box"><span class="code-text" id="myCode"></span></div>
+        <button class="btn icon-btn" id="btnCopy" onclick="copyCode()"><span class="material-symbols-outlined">content_copy</span>コードをコピーする</button>
+        <p style="font-size:0.9rem; color:#666; line-height:1.6;">
+          お友達がご予約の際にこのコードを入力すると、撮影料が500円引きになります（初めてご利用の方のみ）。<br>
+          紹介成功：<strong id="referralCount">0</strong>人
+        </p>
+      </div>
+    </div>
+
+    <div class="card" id="sectionCoupons" style="display:none;">
+      <h3 style="margin-top:0;">お持ちのクーポン</h3>
+      <div id="couponList"></div>
+      <p style="font-size:0.9rem; color:#666; line-height:1.6;">
+        ご予約の際に、予約フォームの「紹介コード／クーポンコード」欄へ入力してください。<br>
+        クーポンはご本人様のみ、1回のご予約につき1枚まで使用できます。有効期限はありません。
+      </p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">紹介者クーポンの金額</h3>
+      <table class="amount-table">
+        <tr><th>紹介成功</th><th>クーポン金額</th></tr>
+        <tr><td>1〜2人目</td><td>300円引き</td></tr>
+        <tr><td>3人目</td><td>500円引き</td></tr>
+        <tr><td>4人目</td><td>300円引き</td></tr>
+        <tr><td>5人目</td><td>1,000円引き</td></tr>
+        <tr><td>6人目以降</td><td>500円引き</td></tr>
+        <tr><td>10人目・15人目・20人目…（5人ごと）</td><td>1,500円引き</td></tr>
+      </table>
+      <p style="font-size:0.9rem; color:#666;">※割引は撮影料のみに適用されます（出張費・施設利用料は対象外です）。</p>
+    </div>
+  </div>
+
+  <script>
+    // ★ 必ずご自身のURL・IDに書き換えてください（index.html と同じ値） ★
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbyn-PtGsFleWYmvFTufvbQ1ayg456sJ9hYEHB5ohbtCBCXUZALuJkNIaHgub8jk0nLa/exec';
+    const LIFF_ID = '2011952211-XK8cPCVY';
+
+    var liffIdToken = null;
+
+    async function callGasApi(action, data = {}) {
+      try {
+        const res = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: action, data: data }) });
+        return await res.json();
+      } catch (err) { return { success: false, error: { message: err.message } }; }
+    }
+
+    window.onload = function() {
+      liff.init({ liffId: LIFF_ID }).then(() => {
+        if (!liff.isLoggedIn()) {
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        liffIdToken = liff.getIDToken();
+        loadInfo();
+      }).catch(function(err) {
+        document.getElementById('loading').innerHTML = "<span style='color:red;'>LIFF初期化エラー:<br>" + err.message + "</span>";
+      });
+    };
+
+    async function loadInfo() {
+      const res = await callGasApi('getReferralInfo', { line_id_token: liffIdToken });
+      document.getElementById('loading').style.display = 'none';
+      if (!res.success) {
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('loading').innerHTML = "<span style='color:red;'>" + ((res.error && res.error.message) ? res.error.message : '情報を取得できませんでした。') + "</span>";
+        return;
+      }
+      document.getElementById('viewMain').style.display = 'block';
+      render(res.data);
+    }
+
+    function render(info) {
+      document.getElementById('sectionNotEligible').style.display = 'none';
+      document.getElementById('sectionIssue').style.display = 'none';
+      document.getElementById('sectionCode').style.display = 'none';
+
+      if (!info.eligible) {
+        document.getElementById('sectionNotEligible').style.display = 'block';
+      } else if (!info.referral_code) {
+        document.getElementById('sectionIssue').style.display = 'block';
+      } else {
+        document.getElementById('sectionCode').style.display = 'block';
+        document.getElementById('myCode').innerText = info.referral_code;
+        document.getElementById('referralCount').innerText = info.referral_count;
+      }
+
+      const coupons = info.coupons || [];
+      if (coupons.length > 0) {
+        document.getElementById('sectionCoupons').style.display = 'block';
+        let html = '';
+        coupons.forEach(function(cp) {
+          html += '<div class="coupon-item"><span class="coupon-code">' + cp.code + '</span>' +
+                  '<span class="coupon-amount">撮影料 ' + cp.amount.toLocaleString() + '円引き</span></div>';
+        });
+        document.getElementById('couponList').innerHTML = html;
+      } else {
+        document.getElementById('sectionCoupons').style.display = 'none';
+      }
+    }
+
+    async function issueCode() {
+      const btn = document.getElementById('btnIssue');
+      btn.disabled = true;
+      document.getElementById('issueError').innerText = '';
+      const res = await callGasApi('issueReferralCode', { line_id_token: liffIdToken });
+      if (res.success) {
+        loadInfo();
+      } else {
+        document.getElementById('issueError').innerText = (res.error && res.error.message) ? res.error.message : '発行できませんでした。';
+        btn.disabled = false;
+      }
+    }
+
+    function copyCode() {
+      const code = document.getElementById('myCode').innerText;
+      const btn = document.getElementById('btnCopy');
+      function done() {
+        btn.innerHTML = '<span class="material-symbols-outlined">check</span>コピーしました';
+        setTimeout(function() {
+          btn.innerHTML = '<span class="material-symbols-outlined">content_copy</span>コードをコピーする';
+        }, 2000);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(function() { fallbackCopy(code); done(); });
+      } else {
+        fallbackCopy(code);
+        done();
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  </script>
+</body>
+</html>
