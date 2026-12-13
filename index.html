@@ -65,7 +65,10 @@
 
     <div id="discountArea">
       <label>紹介コード／クーポンコード（任意）</label>
-      <input type="text" id="appDiscountCode" placeholder="お持ちの方のみ入力してください" onchange="checkDiscountCode()">
+      <div style="display:flex; gap:8px; margin-bottom:15px;">
+        <input type="text" id="appDiscountCode" placeholder="お持ちの方のみ入力してください" style="flex:1; margin-bottom:0; text-transform:uppercase;">
+        <button type="button" id="btnApplyCode" class="btn" style="width:auto; padding:12px 20px; font-size:1rem;" onclick="checkDiscountCode()">適用</button>
+      </div>
       <div id="discountMsg" style="font-size:0.9rem; margin:-8px 0 15px;"></div>
     </div>
     
@@ -356,8 +359,16 @@
     async function checkDiscountCode() {
       const code = document.getElementById('appDiscountCode').value.trim().toUpperCase();
       const msg = document.getElementById('discountMsg');
+      const btn = document.getElementById('btnApplyCode');
       appliedDiscount = { amount: 0, type: '', code: '' };
-      if (!code) { msg.innerText = ''; calculatePrice(); return; }
+      if (!code) {
+        msg.style.color = 'red';
+        msg.innerText = 'コードを入力してください。';
+        calculatePrice();
+        return;
+      }
+      btn.disabled = true;
+      btn.innerText = '確認中';
       msg.style.color = '#666';
       msg.innerText = 'コードを確認しています...';
       const res = await callGasApi('checkDiscountCode', { line_id_token: liffIdToken, code: code });
@@ -369,6 +380,8 @@
         msg.style.color = 'red';
         msg.innerText = (res.error && res.error.message) ? res.error.message : 'コードを確認できませんでした。';
       }
+      btn.disabled = false;
+      btn.innerText = '適用';
       calculatePrice();
     }
 
@@ -377,7 +390,7 @@
       const count = parseInt(document.getElementById('appChildCount').value, 10);
       if (!name) return alert('保護者名を入力してください');
       const codeInput = document.getElementById('appDiscountCode').value.trim().toUpperCase();
-      if (!existingApp && codeInput && appliedDiscount.code !== codeInput) return alert('コードが適用されていません。入力内容をご確認ください。');
+      if (!existingApp && codeInput && appliedDiscount.code !== codeInput) return alert('コードが適用されていません。「適用」ボタンを押して確認してください。');
       let children = [];
       for (let i = 1; i <= count; i++) {
         let cName = document.getElementById(`childName_${i}`).value.trim();
