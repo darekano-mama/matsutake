@@ -16,6 +16,9 @@
     .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
     .btn { width: 100%; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
     .btn:disabled { background: var(--disabled); cursor: not-allowed; }
+    .btn-progress { position: relative; overflow: hidden; }
+    .btn-progress .progress-fill { position: absolute; left: 0; top: 0; height: 100%; width: 0; background: rgba(255,255,255,0.35); transition: width 8s cubic-bezier(0.1, 0.7, 0.2, 1); }
+    .btn-progress .progress-label { position: relative; z-index: 1; }
 
     .code-box { background: #F8F9FA; border: 2px dashed var(--accent); border-radius: 8px; padding: 16px; text-align: center; margin-bottom: 12px; }
     .code-text { font-size: 1.6rem; font-weight: bold; letter-spacing: 2px; color: var(--primary); }
@@ -198,13 +201,25 @@
 
     async function issueCode() {
       const btn = document.getElementById('btnIssue');
+      const originalHtml = btn.innerHTML;
       btn.disabled = true;
+      btn.classList.add('btn-progress');
+      btn.innerHTML = '<span class="progress-fill"></span><span class="progress-label">発行しています...</span>';
+      // 次フレームで幅を伸ばして、ボタン自体がプログレスバーに見えるようにする
+      requestAnimationFrame(function() {
+        requestAnimationFrame(function() {
+          btn.querySelector('.progress-fill').style.width = '90%';
+        });
+      });
       document.getElementById('issueError').innerText = '';
       const res = await callGasApi('issueReferralCode', { line_id_token: liffIdToken });
       if (res.success) {
+        btn.querySelector('.progress-fill').style.width = '100%';
         loadInfo();
       } else {
         document.getElementById('issueError').innerText = (res.error && res.error.message) ? res.error.message : '発行できませんでした。';
+        btn.classList.remove('btn-progress');
+        btn.innerHTML = originalHtml;
         btn.disabled = false;
       }
     }
