@@ -23,13 +23,13 @@
     .coupon-code { font-weight: bold; letter-spacing: 1px; }
     .coupon-amount { color: var(--accent); font-weight: bold; }
     .stamp-head { display: flex; justify-content: space-between; align-items: baseline; }
-    .stamp-next { color: var(--accent); font-weight: bold; font-size: 0.95rem; margin: 4px 0 16px; }
+    .stamp-next { color: var(--stamp-color, var(--accent)); font-weight: bold; font-size: 0.95rem; margin: 4px 0 16px; }
     .stamp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px 8px; }
     .stamp-cell { text-align: center; }
     .stamp { position: relative; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; border: 2px dashed var(--border); color: #95A5A6; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }
     .stamp .stamp-n { font-size: 0.62rem; line-height: 1; }
     .stamp .stamp-amt { font-size: 0.82rem; font-weight: bold; line-height: 1.25; }
-    .stamp.done { border: 2px solid var(--accent); background: var(--accent); color: #fff; }
+    .stamp.done { border: 2px solid var(--stamp-color, var(--accent)); background: var(--stamp-color, var(--accent)); color: #fff; }
     .stamp.mile { border-color: #E8A33D; }
     .stamp.mile.done { background: #E8A33D; }
     .stamp .stamp-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: #E8A33D; color: #fff; font-size: 0.58rem; font-weight: bold; line-height: 1; padding: 3px 6px; border-radius: 8px; white-space: nowrap; }
@@ -79,16 +79,16 @@
       </p>
     </div>
 
-    <div class="card">
+    <div class="card" id="stampCard">
       <div class="stamp-head">
-        <h3 style="margin:0;">紹介スタンプカード</h3>
+        <h3 style="margin:0;" id="stampTitle">紹介スタンプカード</h3>
         <span style="font-size:0.85rem; color:#666;">紹介数 <strong id="stampCount">0</strong>人</span>
       </div>
       <div class="stamp-next" id="stampNext"></div>
       <div class="stamp-grid" id="stampGrid"></div>
       <p style="font-size:0.85rem; color:#666; line-height:1.6; margin-bottom:0;">
         スタンプ1つ＝ご紹介1人分のクーポン（撮影料の割引・無期限）<br>
-        11人目以降は500円引き、15人目・20人目…と5人ごとに1,500円引きクーポン<br>
+        10人目以降は5人ごとに1,500円引きクーポン<br>
       </p>
     </div>
   </div>
@@ -174,15 +174,23 @@
       var next = count + 1;
       document.getElementById('stampNext').innerText =
         '次は' + next + '人目で ' + couponAmountFor(next).toLocaleString() + '円引きクーポン';
+      // 10人ごとにカードを切り替える（ちょうど10人のときは満タンのカードを見せる）
+      var start = (count === 0) ? 0 : Math.floor((count - 1) / 10) * 10;
+      document.getElementById('stampTitle').innerText =
+        '紹介スタンプカード' + (start > 0 ? '（' + (start / 10 + 1) + '枚目）' : '');
+      var cardColors = ['#3498DB', '#27AE60', '#8E44AD', '#E84393', '#E67E22'];
+      document.getElementById('stampCard').style.setProperty(
+        '--stamp-color', cardColors[(start / 10) % cardColors.length]);
       var html = '';
-      for (var i = 1; i <= 10; i++) {
+      for (var i = start + 1; i <= start + 10; i++) {
         var done = i <= count;
-        var mile = (i === 3 || i === 5 || i === 10);
+        var amt = couponAmountFor(i);
+        var mile = amt > 500;
         var cls = 'stamp' + (done ? ' done' : '') + (mile ? ' mile' : '');
         html += '<div class="stamp-cell"><div class="' + cls + '">' +
           (mile ? '<span class="stamp-badge">特典アップ</span>' : '') +
           '<span class="stamp-n">' + i + '人目</span>' +
-          '<span class="stamp-amt">' + STAMP_AMOUNTS[i - 1].toLocaleString() + '円</span>' +
+          '<span class="stamp-amt">' + amt.toLocaleString() + '円</span>' +
           '</div></div>';
       }
       document.getElementById('stampGrid').innerHTML = html;
