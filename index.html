@@ -62,6 +62,12 @@
     
     <label>備考・ご質問（任意）</label>
     <textarea id="appNotes" rows="3"></textarea>
+
+    <div id="discountArea">
+      <label>紹介コード／クーポンコード（任意）</label>
+      <input type="text" id="appDiscountCode" placeholder="お持ちの方のみ入力してください" onchange="checkDiscountCode()">
+      <div id="discountMsg" style="font-size:0.9rem; margin:-8px 0 15px;"></div>
+    </div>
     
     <div id="previewPrice" style="font-weight:bold; font-size:1.2rem; color:var(--accent); margin-bottom:15px; text-align:center;"></div>
     
@@ -104,6 +110,7 @@
     const LIFF_ID = '2011952211-XK8cPCVY';
     
     var liffIdToken = null, currentEvent = null, existingApp = null;
+    var appliedDiscount = { amount: 0, type: '', code: '' };
 
     async function callGasApi(action, data = {}) {
       try {
@@ -249,6 +256,8 @@
         document.getElementById('appName').value = existingApp.name;
         document.getElementById('appNotes').value = existingApp.notes;
         document.getElementById('appChildCount').value = existingApp.children_count;
+        document.getElementById('discountArea').style.display = 'none';
+        appliedDiscount = { amount: (existingApp.payment ? (parseInt(existingApp.payment.discount_amount, 10) || 0) : 0), type: '', code: '' };
         generateChildFields(existingApp.children);
         
         document.getElementById('btnCancelRes').style.display = 'inline-flex';
@@ -259,6 +268,10 @@
         document.getElementById('btnCancelRes').style.display = 'none';
         document.getElementById('modalTitle').innerText = "申込み内容の確認";
         document.getElementById('btnSubmit').innerHTML = '<span class="material-symbols-outlined">send</span>確定して申し込む';
+        document.getElementById('discountArea').style.display = 'block';
+        document.getElementById('appDiscountCode').value = '';
+        document.getElementById('discountMsg').innerText = '';
+        appliedDiscount = { amount: 0, type: '', code: '' };
         generateChildFields();
       }
     }
@@ -324,24 +337,47 @@
       const base = parseInt(currentEvent.base_price, 10) || 0;
       const transport = parseInt(currentEvent.transport_fee, 10) || 0;
       const facility = parseInt(currentEvent.facility_fee, 10) || 0;
-      
+
       const quantity = (currentEvent.price_type === 'PER_CHILD') ? count : 1;
-      const total = (base * quantity) + transport + facility;
-      
+      const discount = Math.min(appliedDiscount.amount || 0, base * quantity);
+      const total = (base * quantity) - discount + transport + facility;
+
       let breakdown = `(基本料金: ${base.toLocaleString()}円`;
       if(currentEvent.price_type === 'PER_CHILD') breakdown += ` × ${count}人`;
       if (transport > 0) breakdown += ` ＋ 交通費: ${transport.toLocaleString()}円`;
       if (facility > 0) breakdown += ` ＋ 施設利用料: ${facility.toLocaleString()}円`;
+      if (discount > 0) breakdown += ` − 割引: ${discount.toLocaleString()}円`;
       breakdown += `)`;
-      
+
       document.getElementById('previewPrice').innerHTML = `予定料金: ${total.toLocaleString()} 円<br><span style="font-size:0.9rem; color:#666; font-weight:normal;">${breakdown}</span>`;
       return total;
+    }
+
+    async function checkDiscountCode() {
+      const code = document.getElementById('appDiscountCode').value.trim().toUpperCase();
+      const msg = document.getElementById('discountMsg');
+      appliedDiscount = { amount: 0, type: '', code: '' };
+      if (!code) { msg.innerText = ''; calculatePrice(); return; }
+      msg.style.color = '#666';
+      msg.innerText = 'コードを確認しています...';
+      const res = await callGasApi('checkDiscountCode', { line_id_token: liffIdToken, code: code });
+      if (res.success && res.data && res.data.amount > 0) {
+        appliedDiscount = { amount: res.data.amount, type: res.data.type, code: code };
+        msg.style.color = 'green';
+        msg.innerText = (res.data.type === 'REFERRAL' ? '紹介コード' : 'クーポン') + 'が適用されます（撮影料から' + res.data.amount.toLocaleString() + '円引き）';
+      } else {
+        msg.style.color = 'red';
+        msg.innerText = (res.error && res.error.message) ? res.error.message : 'コードを確認できませんでした。';
+      }
+      calculatePrice();
     }
 
     function showConfirm() {
       const name = document.getElementById('appName').value.trim();
       const count = parseInt(document.getElementById('appChildCount').value, 10);
       if (!name) return alert('保護者名を入力してください');
+      const codeInput = document.getElementById('appDiscountCode').value.trim().toUpperCase();
+      if (!existingApp && codeInput && appliedDiscount.code !== codeInput) return alert('コードが適用されていません。入力内容をご確認ください。');
       let children = [];
       for (let i = 1; i <= count; i++) {
         let cName = document.getElementById(`childName_${i}`).value.trim();
@@ -358,12 +394,14 @@
       const facility = parseInt(currentEvent.facility_fee, 10) || 0;
       
       const total = calculatePrice();
+      const discount = Math.min(appliedDiscount.amount || 0, base * ((currentEvent.price_type === 'PER_CHILD') ? count : 1));
       
       html += `<br><strong>確定料金: ${total.toLocaleString()}円</strong><br>`;
       html += `<span style="font-size:0.85rem; color:#666;">内訳: 基本料金 ${base.toLocaleString()}円`;
       if(currentEvent.price_type === 'PER_CHILD') html += ` × ${count}人`;
       if(transport > 0) html += ` ＋ 交通費 ${transport.toLocaleString()}円`;
       if(facility > 0) html += ` ＋ 施設利用料 ${facility.toLocaleString()}円`;
+      if(discount > 0) html += ` − 割引 ${discount.toLocaleString()}円`;
       html += `</span>`;
       
       document.getElementById('confirmHtml').innerHTML = html;
@@ -384,7 +422,8 @@
       
       const payload = {
         event_id: currentEvent.event_id, name: document.getElementById('appName').value,
-        children: children, notes: document.getElementById('appNotes').value, line_id_token: liffIdToken
+        children: children, notes: document.getElementById('appNotes').value, line_id_token: liffIdToken,
+        discount_code: appliedDiscount.code || ''
       };
 
       document.getElementById('btnSubmit').disabled = true;
